@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tic Tac Toe 4x4</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin-top: 50px;
+}
+h1 {
+    margin-bottom: 20px;
+}
+#board {
+    display: grid;
+    grid-template-columns: repeat(4, 100px);
+    grid-template-rows: repeat(4, 100px);
+    gap: 5px;
+    justify-content: center;
+    margin: 20px auto;
+}
+.cell {
+    background-color: #f0f0f0;
+    font-size: 2em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: 10px;
+    transition: background-color 0.2s;
+}
+.cell:hover {
+    background-color: #e0e0e0;
+}
+#message {
+    margin-top: 20px;
+    font-size: 1.2em;
+}
+button {
+    margin-top: 20px;
+    padding: 8px 16px;
+    font-size: 1em;
+    cursor: pointer;
+}
+
+/* Winner overlay */
+#winnerOverlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.75);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    flex-direction: column;
+}
+#winnerMessage {
+    background-color: white;
+    padding: 40px;
+    border-radius: 15px;
+    font-size: 2em;
+    font-weight: bold;
+    box-shadow: 0 0 15px rgba(0,0,0,0.3);
+    animation: popIn 0.4s ease;
+}
+#replayButton {
+    margin-top: 20px;
+    padding: 10px 20px;
+    font-size: 1.1em;
+    background-color: #4CAF50;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+#replayButton:hover {
+    background-color: #45a049;
+}
+@keyframes popIn {
+    from { transform: scale(0.5); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+</style>
+</head>
+<body>
+
+<h1>Tic Tac Toe (4×4)</h1>
+<div id="board"></div>
+<div id="message">Your turn (X)</div>
+<button onclick="resetGame()">Restart Game</button>
+
+<!-- Winner overlay -->
+<div id="winnerOverlay">
+    <div id="winnerMessage"></div>
+    <button id="replayButton" onclick="resetGame()">Play Again</button>
+</div>
+
+<script>
+const board = document.getElementById("board");
+const message = document.getElementById("message");
+const overlay = document.getElementById("winnerOverlay");
+const winnerMsg = document.getElementById("winnerMessage");
+
+let cells = [];
+let gameActive = true;
+let currentPlayer = "X"; // player always X, computer always O
+let gameState = Array(16).fill("");
+
+// 4×4 winning combinations
+const winCombos = [
+    [0, 1, 2, 3],
+    [4, 5, 6, 7],
+    [8, 9, 10, 11],
+    [12, 13, 14, 15],
+
+    [0, 4, 8, 12],
+    [1, 5, 9, 13],
+    [2, 6, 10, 14],
+    [3, 7, 11, 15],
+
+    [0, 5, 10, 15],
+    [3, 6, 9, 12],
+];
+
+function createBoard() {
+    board.innerHTML = "";
+    cells = [];
+
+    for (let i = 0; i < 16; i++) {
+        const cell = document.createElement("div");
+        cell.classList.add("cell");
+        cell.dataset.index = i;
+        cell.addEventListener("click", handleCellClick);
+        board.appendChild(cell);
+        cells.push(cell);
+    }
+}
+
+function handleCellClick(e) {
+    const index = e.target.dataset.index;
+    if (!gameActive || gameState[index] !== "") return;
+
+    makeMove(index, currentPlayer);
+
+    if (checkWinner(currentPlayer)) {
+        endGame(`You (${currentPlayer}) win!`);
+        return;
+    }
+
+    if (isDraw()) {
+        endGame("It's a draw!");
+        return;
+    }
+
+    // Computer's move
+    currentPlayer = "O";
+    message.textContent = "Computer's turn...";
+
+    setTimeout(() => {
+        computerMove();
+
+        if (checkWinner(currentPlayer)) {
+            setTimeout(() => endGame("Computer (O) wins!"), 300);
+            return;
+        }
+
+        if (isDraw()) {
+            setTimeout(() => endGame("It's a draw!"), 300);
+            return;
+        }
+
+        currentPlayer = "X";
+        message.textContent = "Your turn (X)";
+    }, 500);
+}
+
+function makeMove(index, player) {
+    gameState[index] = player;
+    cells[index].textContent = player;
+}
+
+function computerMove() {
+    let move = findBestMove("O") || findBestMove("X") || randomMove();
+    makeMove(move, "O");
+}
+
+function findBestMove(player) {
+    for (let combo of winCombos) {
+        const values = combo.map(i => gameState[i]);
+        if (values.filter(v => v === player).length === 3 && values.includes("")) {
+            return combo[values.indexOf("")];
+        }
+    }
+    return null;
+}
+
+function randomMove() {
+    const available = gameState
+        .map((v, i) => (v === "" ? i : null))
+        .filter(v => v !== null);
+
+    return available[Math.floor(Math.random() * available.length)];
+}
+
+function checkWinner(player) {
+    return winCombos.some(combo =>
+        combo.every(index => gameState[index] === player)
+    );
+}
+
+function isDraw() {
+    return gameState.every(v => v !== "");
+}
+
+function endGame(resultText) {
+    gameActive = false;
+    message.textContent = resultText;
+    showWinner(resultText);
+}
+
+function showWinner(text) {
+    winnerMsg.textContent = text;
+    overlay.style.display = "flex";
+}
+
+function resetGame() {
+    gameState = Array(16).fill("");
+    gameActive = true;
+    currentPlayer = "X";
+    message.textContent = "Your turn (X)";
+    cells.forEach(cell => (cell.textContent = ""));
+    overlay.style.display = "none";
+}
+
+createBoard();
+</script>
+
+</body>
+</html>
